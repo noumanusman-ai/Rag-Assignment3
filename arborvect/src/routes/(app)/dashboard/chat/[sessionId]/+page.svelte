@@ -4,7 +4,7 @@
 	import MarkdownRenderer from '$lib/components/chat/MarkdownRenderer.svelte';
 	import { onMount, tick } from 'svelte';
 
-	const sessionId = $derived(page.params.sessionId!);
+	const sessionId = page.params.sessionId!;
 
 	let messagesContainer: HTMLDivElement;
 	let dbMessages = $state<any[]>([]);
@@ -13,8 +13,22 @@
 	let inputText = $state('');
 
 	const chat = new Chat({
-		api: '/api/chat',
-		body: { sessionId }
+		transport: new (class {
+			api = '/api/chat';
+			async sendMessages({ messages, abortSignal }: any) {
+				const lastUserMsg = [...messages].reverse().find((m: any) => m.role === 'user');
+				const text = lastUserMsg?.parts?.filter((p: any) => p.type === 'text').map((p: any) => p.text).join('') ?? '';
+
+				const res = await fetch(this.api, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ sessionId, message: text }),
+					signal: abortSignal
+				});
+				if (!res.ok) throw new Error(`Chat API error: ${res.status}`);
+				return res.body!;
+			}
+		})()
 	});
 
 	async function loadMessages() {
@@ -35,7 +49,6 @@
 		loadMessages();
 	});
 
-	// Auto scroll
 	$effect(() => {
 		if (chat.messages.length) {
 			tick().then(() => {
@@ -69,6 +82,12 @@
 		const dbMsg = dbMessages.find((m) => m.id === msgId);
 		if (!dbMsg?.sources) return [];
 		try { return JSON.parse(dbMsg.sources); } catch { return []; }
+	}
+
+	function getMessageText(message: any): string {
+		const textParts = message.parts?.filter((p: any) => p.type === 'text') ?? [];
+		if (textParts.length > 0) return textParts.map((p: any) => p.text).join('');
+		return '';
 	}
 </script>
 
@@ -108,6 +127,7 @@
 		{/if}
 
 		{#each chat.messages as message (message.id)}
+			{@const text = getMessageText(message)}
 			<div class="flex gap-4 {message.role === 'user' ? 'flex-row-reverse' : ''}">
 				<!-- Avatar -->
 				<div class="shrink-0 w-8 h-8 border-2 flex items-center justify-center {message.role === 'user' ? 'bg-primary/20 border-primary' : 'bg-green-500/20 border-green-500/50'}">
@@ -120,20 +140,12 @@
 				<div class="max-w-[75%] min-w-0 space-y-2">
 					<div class="retro-panel p-4 {message.role === 'user' ? 'border-primary bg-primary/5' : 'bg-[#050505]'}">
 						{#if message.role === 'assistant'}
-							{@const textParts = message.parts?.filter((p: any) => p.type === 'text') ?? []}
-							{#if textParts.length > 0}
-								<MarkdownRenderer content={textParts.map((p: any) => p.text).join('')} />
-							{:else}
-								<MarkdownRenderer content={typeof message.content === 'string' ? message.content : ''} />
-							{/if}
+							<MarkdownRenderer content={text} />
 							{#if chat.messages[chat.messages.length - 1]?.id === message.id && chat.status === 'streaming'}
 								<span class="inline-block w-2 h-4 bg-primary animate-pulse mt-1"></span>
 							{/if}
 						{:else}
-							{@const textParts = message.parts?.filter((p: any) => p.type === 'text') ?? []}
-							<p class="text-sm font-mono text-white leading-relaxed whitespace-pre-wrap">
-								{textParts.length > 0 ? textParts.map((p: any) => p.text).join('') : (typeof message.content === 'string' ? message.content : '')}
-							</p>
+							<p class="text-sm font-mono text-white leading-relaxed whitespace-pre-wrap">{text}</p>
 						{/if}
 					</div>
 
@@ -143,10 +155,7 @@
 							{message.role === 'user' ? 'USR' : 'AV_SYS'}
 						</span>
 						<button
-							onclick={() => {
-								const text = message.parts?.filter((p: any) => p.type === 'text').map((p: any) => p.text).join('') ?? (typeof message.content === 'string' ? message.content : '');
-								copyMessage(text, message.id);
-							}}
+							onclick={() => copyMessage(text, message.id)}
 							class="text-slate-700 hover:text-slate-400 transition-colors"
 							title="Copy"
 						>
