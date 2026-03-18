@@ -1,0 +1,58 @@
+@import 'tailwindcss';
+
+@theme {
+	--color-primary: #6467f2;
+	--color-background-light: #f6f6f8;
+	--color-background-dark: #0a0a0a;
+	--color-border-subtle: #262626;
+	--font-pixel: 'VT323', monospace;
+	--font-mono: 'Space Mono', monospace;
+	--radius-none: 0;
+	--radius-sm: 0px;
+	--radius: 0px;
+}
+
+body {
+	font-family: 'Space Mono', monospace;
+	background-color: #0a0a0a;
+	background-image: linear-gradient(#1a1a1a 1px, transparent 1px),
+		linear-gradient(90deg, #1a1a1a 1px, transparent 1px);
+	background-size: 20px 20px;
+}
+
+.retro-panel {
+	background: #0a0a0a;
+	border: 4px solid #262626;
+	box-shadow: 8px 8px 0px 0px #1a1a1a;
+	position: relative;
+}
+
+.retro-panel::before {
+	content: '';
+	position: absolute;
+	top: -4px;
+	left: -4px;
+	right: -4px;
+	bottom: -4px;
+	border: 1px solid #6467f2;
+	pointer-events: none;
+	opacity: 0.3;
+}
+
+.pixel-headline {
+	font-family: 'VT323', monospace;
+	text-transform: uppercase;
+}
+
+.crt-overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	right: 0;
+	background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%),
+		linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+	z-index: 99;
+	background-size: 100% 4px, 3px 100%;
+	pointer-events: none;
+}
