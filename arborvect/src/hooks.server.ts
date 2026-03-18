@@ -56,5 +56,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
+	// Role-based redirect: admins hitting /dashboard go to /admin
+	if (path === '/dashboard' && event.locals.user?.role === 'admin') {
+		throw redirect(303, '/admin');
+	}
+
 	return resolve(event);
 };

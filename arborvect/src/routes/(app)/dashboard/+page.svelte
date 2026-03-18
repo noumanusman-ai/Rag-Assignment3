@@ -1,6 +1,6 @@
 <script lang="ts">
 	let { data } = $props();
-	const user = data.user;
+	const user = $derived(data.user);
 </script>
 
 <svelte:head>

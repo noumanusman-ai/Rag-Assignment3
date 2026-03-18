@@ -56,6 +56,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			text = buffer.toString('utf-8');
 		}
 
+		// Strip null bytes and other invalid UTF-8 characters that Postgres rejects
+		text = text.replace(/\x00/g, '').replace(/[\x01-\x08\x0B\x0C\x0E-\x1F]/g, ' ');
+
 		if (!text.trim()) {
 			await db
 				.update(document)
@@ -106,17 +109,40 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 };
 
 export const GET: RequestHandler = async ({ locals, url }) => {
-	const user = locals.user;
-	if (!user) {
+	const u = locals.user;
+	if (!u) {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
 
-	// Admin can view all documents
-	const showAll = url.searchParams.get('all') === 'true' && user.role === 'admin';
+	const showAll = url.searchParams.get('all') === 'true' && u.role === 'admin';
 
-	const docs = showAll
-		? await db.select().from(document).orderBy(desc(document.createdAt))
-		: await db.select().from(document).where(eq(document.userId, user.id)).orderBy(desc(document.createdAt));
+	if (showAll) {
+		// Join user table to include uploader info
+		const { user } = await import('$lib/server/schema');
+		const docs = await db
+			.select({
+				id: document.id,
+				userId: document.userId,
+				title: document.title,
+				filename: document.filename,
+				size: document.size,
+				chunkCount: document.chunkCount,
+				status: document.status,
+				createdAt: document.createdAt,
+				userName: user.name,
+				userEmail: user.email
+			})
+			.from(document)
+			.leftJoin(user, eq(document.userId, user.id))
+			.orderBy(desc(document.createdAt));
+		return json(docs);
+	}
+
+	const docs = await db
+		.select()
+		.from(document)
+		.where(eq(document.userId, u.id))
+		.orderBy(desc(document.createdAt));
 
 	return json(docs);
 };

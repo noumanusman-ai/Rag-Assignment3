@@ -49,7 +49,16 @@ export const auth = betterAuth({
 			clientSecret: env.GITHUB_CLIENT_SECRET!
 		}
 	},
-	trustedOrigins: ['http://localhost:5173']
+	trustedOrigins: ['http://localhost:5173'],
+	user: {
+		additionalFields: {
+			role: {
+				type: 'string',
+				defaultValue: 'user',
+				input: false
+			}
+		}
+	}
 });
 
 function buildEmail(heading: string, message: string, url: string, buttonLabel: string): string {

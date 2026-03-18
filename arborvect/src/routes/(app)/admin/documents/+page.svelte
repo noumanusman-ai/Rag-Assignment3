@@ -1,19 +1,16 @@
 <script lang="ts">
 	let documents = $state<any[]>([]);
 	let loading = $state(true);
+	let error = $state('');
 
-	async function loadDocuments() {
-		const res = await fetch('/api/admin/stats');
-		if (!res.ok) return;
-		// For now, load documents from admin users endpoint context
-		// We'll use a dedicated admin documents API
-		loading = false;
-	}
-
-	// Use a simple fetch to get all documents (admin-level)
 	async function loadAllDocuments() {
-		const res = await fetch('/api/documents?all=true');
-		if (res.ok) documents = await res.json();
+		try {
+			const res = await fetch('/api/documents?all=true');
+			if (!res.ok) throw new Error(`Failed to load documents (${res.status})`);
+			documents = await res.json();
+		} catch (err) {
+			error = (err as Error).message;
+		}
 		loading = false;
 	}
 
@@ -23,6 +20,10 @@
 		if (bytes < 1024) return bytes + ' B';
 		if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
 		return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+	}
+
+	function formatDate(dateStr: string) {
+		return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 	}
 
 	const statusColors: Record<string, string> = {
@@ -43,8 +44,14 @@
 			DOCUMENT_OVERVIEW
 		</div>
 		<h1 class="pixel-headline text-4xl text-white leading-none">ALL_DOCUMENTS</h1>
-		<p class="text-slate-500 font-mono text-sm uppercase mt-2">System-wide document inventory.</p>
+		<p class="text-slate-500 font-mono text-sm uppercase mt-2">System-wide document inventory // {documents.length} total</p>
 	</div>
+
+	{#if error}
+		<div class="bg-red-500/10 border-2 border-red-500/30 p-3 text-red-400 text-xs font-mono uppercase">
+			<span class="text-red-500 font-bold">ERR&gt;</span> {error}
+		</div>
+	{/if}
 
 	{#if loading}
 		<div class="retro-panel p-8 text-center">
@@ -58,21 +65,32 @@
 	{:else}
 		<div class="space-y-3">
 			{#each documents as doc}
-				<div class="retro-panel p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-					<div class="flex items-start gap-4 min-w-0">
-						<span class="material-symbols-outlined text-primary text-2xl shrink-0 mt-0.5">description</span>
-						<div class="min-w-0">
-							<p class="text-white font-bold text-sm truncate">{doc.title}</p>
-							<div class="flex flex-wrap gap-3 mt-1">
-								<span class="text-[10px] font-mono text-slate-500 uppercase">{doc.filename}</span>
-								<span class="text-[10px] font-mono text-slate-500 uppercase">{formatSize(doc.size)}</span>
-								<span class="text-[10px] font-mono text-slate-500 uppercase">{doc.chunkCount} chunks</span>
+				<div class="retro-panel p-5">
+					<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+						<div class="flex items-start gap-4 min-w-0">
+							<span class="material-symbols-outlined text-primary text-2xl shrink-0 mt-0.5">description</span>
+							<div class="min-w-0">
+								<p class="text-white font-bold text-sm truncate">{doc.title}</p>
+								<div class="flex flex-wrap gap-3 mt-1.5">
+									<span class="text-[10px] font-mono text-slate-500 uppercase">{doc.filename}</span>
+									<span class="text-[10px] font-mono text-slate-500 uppercase">{formatSize(doc.size)}</span>
+									<span class="text-[10px] font-mono text-slate-500 uppercase">{doc.chunkCount} chunks</span>
+								</div>
+								<!-- Uploader info -->
+								<div class="flex items-center gap-2 mt-2">
+									<span class="material-symbols-outlined text-xs text-slate-600">person</span>
+									<span class="text-[10px] font-mono text-primary font-bold">{doc.userName ?? 'Unknown'}</span>
+									<span class="text-[10px] font-mono text-slate-600">{doc.userEmail ?? ''}</span>
+								</div>
+								<div class="mt-1">
+									<span class="text-[10px] font-mono text-slate-600">Uploaded: {formatDate(doc.createdAt)}</span>
+								</div>
 							</div>
 						</div>
+						<span class="text-[10px] font-bold font-mono uppercase px-2 py-1 border shrink-0 {statusColors[doc.status] ?? statusColors.pending}">
+							{doc.status}
+						</span>
 					</div>
-					<span class="text-[10px] font-bold font-mono uppercase px-2 py-1 border shrink-0 {statusColors[doc.status] ?? statusColors.pending}">
-						{doc.status}
-					</span>
 				</div>
 			{/each}
 		</div>

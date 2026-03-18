@@ -3,12 +3,20 @@ import { env } from '$env/dynamic/private';
 const getBaseUrl = () => env.EMBED_API_URL ?? 'http://localhost:8000';
 
 export async function semanticChunk(text: string) {
-	const res = await fetch(`${getBaseUrl()}/semantic-chunk`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ text })
-	});
-	if (!res.ok) throw new Error(`Embed API error: ${res.statusText}`);
+	let res: Response;
+	try {
+		res = await fetch(`${getBaseUrl()}/semantic-chunk`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ text })
+		});
+	} catch (err) {
+		throw new Error(`Embedding service unavailable at ${getBaseUrl()}. Is the embed-api container running? (${(err as Error).message})`);
+	}
+	if (!res.ok) {
+		const body = await res.text().catch(() => '');
+		throw new Error(`Embedding service error (${res.status}): ${body || res.statusText}`);
+	}
 	return res.json() as Promise<{
 		chunks: Array<{
 			content: string;
@@ -25,12 +33,20 @@ export async function semanticChunk(text: string) {
 }
 
 export async function embedQuery(text: string) {
-	const res = await fetch(`${getBaseUrl()}/embed-query`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ text })
-	});
-	if (!res.ok) throw new Error(`Embed API error: ${res.statusText}`);
+	let res: Response;
+	try {
+		res = await fetch(`${getBaseUrl()}/embed-query`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ text })
+		});
+	} catch (err) {
+		throw new Error(`Embedding service unavailable at ${getBaseUrl()}. Is the embed-api container running? (${(err as Error).message})`);
+	}
+	if (!res.ok) {
+		const body = await res.text().catch(() => '');
+		throw new Error(`Embedding service error (${res.status}): ${body || res.statusText}`);
+	}
 	return res.json() as Promise<{
 		embedding: number[];
 		model: string;

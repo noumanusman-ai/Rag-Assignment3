@@ -1,10 +1,16 @@
 <script lang="ts">
 	let stats = $state<any>(null);
 	let loading = $state(true);
+	let error = $state('');
 
 	async function loadStats() {
-		const res = await fetch('/api/admin/stats');
-		if (res.ok) stats = await res.json();
+		try {
+			const res = await fetch('/api/admin/stats');
+			if (!res.ok) throw new Error(`Failed to load stats (${res.status})`);
+			stats = await res.json();
+		} catch (err) {
+			error = (err as Error).message;
+		}
 		loading = false;
 	}
 
@@ -23,6 +29,12 @@
 		<h1 class="pixel-headline text-4xl md:text-5xl text-white leading-none">SYSTEM_OVERVIEW</h1>
 		<p class="text-slate-500 font-mono text-sm uppercase mt-2">Administrative dashboard // Full system access</p>
 	</div>
+
+	{#if error}
+		<div class="bg-red-500/10 border-2 border-red-500/30 p-3 text-red-400 text-xs font-mono uppercase">
+			<span class="text-red-500 font-bold">ERR&gt;</span> {error}
+		</div>
+	{/if}
 
 	{#if loading}
 		<div class="retro-panel p-8 text-center">

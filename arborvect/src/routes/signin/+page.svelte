@@ -23,10 +23,9 @@
 			return;
 		}
 
-		// Fetch session to get role for redirect
-		const session = await authClient.getSession();
-		const role = (session?.data?.user as any)?.role ?? 'user';
-		goto(role === 'admin' ? '/admin' : '/dashboard');
+		// Redirect to /dashboard — server hooks will resolve the role
+		// and the dashboard page will load with the correct user context
+		window.location.href = '/dashboard';
 	}
 </script>
 

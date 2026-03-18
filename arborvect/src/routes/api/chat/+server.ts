@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { streamText } from 'ai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
@@ -9,12 +9,7 @@ import { eq, asc } from 'drizzle-orm';
 import { embedQuery } from '$lib/server/embed';
 import { findSimilarChunks, SIMILARITY_THRESHOLD } from '$lib/server/retrieval';
 
-/**
- * Given all messages and a leaf message id, walk up the parentId chain
- * to build the linear conversation path (root → leaf).
- */
-function buildPathToRoot(allMessages: any[], leafId: string | null): any[] {
-	if (!leafId) return [];
+function buildPathToLeaf(allMessages: any[], leafId: string): any[] {
 	const byId = new Map(allMessages.map((m) => [m.id, m]));
 	const path: any[] = [];
 	let current = byId.get(leafId);
@@ -29,13 +24,20 @@ export const POST: RequestHandler = async (event) => {
 	const user = event.locals.user;
 	if (!user) throw error(401, 'Unauthorized');
 
-	const { sessionId, message, parentMessageId } = await event.request.json();
+	let body: any;
+	try {
+		body = await event.request.json();
+	} catch {
+		throw error(400, 'Invalid JSON body');
+	}
+
+	const { sessionId, message, parentMessageId, regenerate } = body;
 
 	if (!sessionId || !message) {
 		throw error(400, 'sessionId and message are required');
 	}
 
-	// Verify session belongs to user
+	// Verify session
 	const [session] = await db
 		.select()
 		.from(chatSession)
@@ -43,53 +45,97 @@ export const POST: RequestHandler = async (event) => {
 		.limit(1);
 
 	if (!session || session.userId !== user.id) {
-		throw error(404, 'Session not found');
+		throw error(404, 'Chat session not found or access denied');
 	}
 
-	// Parse scoped document IDs from session
+	// Parse scoped document IDs
 	let documentIds: string[] = [];
 	try {
-		documentIds = JSON.parse(session.documentIds);
-	} catch { /* empty = search all */ }
+		const parsed = JSON.parse(session.documentIds);
+		if (Array.isArray(parsed)) documentIds = parsed;
+	} catch {
+		console.warn('[Chat] Invalid documentIds JSON in session:', sessionId);
+	}
 
-	// Embed the user query
-	const { embedding } = await embedQuery(message);
+	// Embed user query
+	let embedding: number[];
+	try {
+		const result = await embedQuery(message);
+		embedding = result.embedding;
+	} catch (err) {
+		console.error('[Chat] Embedding failed:', (err as Error).message);
+		return json(
+			{ error: 'Embedding service is unavailable. Make sure the embed-api container is running.' },
+			{ status: 503 }
+		);
+	}
 
-	// Retrieve similar chunks with threshold + document scoping
-	const chunks = await findSimilarChunks(embedding, user.id, {
-		limit: 5,
-		threshold: SIMILARITY_THRESHOLD,
-		documentIds: documentIds.length > 0 ? documentIds : undefined
-	});
+	// Retrieve similar chunks
+	let chunks: Awaited<ReturnType<typeof findSimilarChunks>> = [];
+	try {
+		chunks = await findSimilarChunks(embedding, user.id, {
+			limit: 5,
+			threshold: SIMILARITY_THRESHOLD,
+			documentIds: documentIds.length > 0 ? documentIds : undefined
+		});
+	} catch (err) {
+		console.error('[Chat] Retrieval failed:', (err as Error).message);
+		// Continue without context rather than failing completely
+	}
 
 	const hasContext = chunks.length > 0;
-
-	// Build context from retrieved chunks
 	const context = chunks
 		.map((chunk, i) => `[Source ${i + 1}: ${chunk.documentTitle}]\n${chunk.content}`)
 		.join('\n\n');
 
-	// Build conversation history from tree path
-	const allMessages = await db
-		.select()
-		.from(chatMessage)
-		.where(eq(chatMessage.sessionId, sessionId))
-		.orderBy(asc(chatMessage.createdAt));
+	// Load existing messages for history
+	let allMessages: any[] = [];
+	try {
+		allMessages = await db
+			.select()
+			.from(chatMessage)
+			.where(eq(chatMessage.sessionId, sessionId))
+			.orderBy(asc(chatMessage.createdAt));
+	} catch (err) {
+		console.error('[Chat] Failed to load message history:', (err as Error).message);
+	}
 
-	const conversationPath = parentMessageId
-		? buildPathToRoot(allMessages, parentMessageId)
-		: allMessages.filter((m) => !m.parentId || allMessages.every((o) => o.id !== m.parentId || o.parentId === null)).length === 0
-			? []
-			: buildPathToRoot(allMessages, allMessages[allMessages.length - 1]?.id);
+	let userMessageId: string;
+	let historyMessages: { role: 'user' | 'assistant'; content: string }[];
 
-	const historyMessages = conversationPath
-		.map((m) => ({
+	if (regenerate && parentMessageId) {
+		userMessageId = parentMessageId;
+		const pathToUser = buildPathToLeaf(allMessages, parentMessageId);
+		historyMessages = pathToUser.map((m) => ({
 			role: m.role as 'user' | 'assistant',
 			content: m.content
 		}));
+	} else {
+		userMessageId = crypto.randomUUID();
+		try {
+			await db.insert(chatMessage).values({
+				id: userMessageId,
+				sessionId,
+				parentId: parentMessageId ?? null,
+				role: 'user',
+				content: message
+			});
+		} catch (err) {
+			console.error('[Chat] Failed to save user message:', (err as Error).message);
+			return json({ error: 'Failed to save your message. Please try again.' }, { status: 500 });
+		}
 
-	// Add current user message to history
-	historyMessages.push({ role: 'user', content: message });
+		if (parentMessageId) {
+			const pathToParent = buildPathToLeaf(allMessages, parentMessageId);
+			historyMessages = pathToParent.map((m) => ({
+				role: m.role as 'user' | 'assistant',
+				content: m.content
+			}));
+		} else {
+			historyMessages = [];
+		}
+		historyMessages.push({ role: 'user', content: message });
+	}
 
 	const systemPrompt = hasContext
 		? `You are ArborVect AI, a helpful assistant that answers questions based on the user's uploaded documents. Use the provided context to answer accurately and thoroughly.
@@ -102,50 +148,55 @@ Context from documents:
 ${context}`
 		: `You are ArborVect AI, a helpful assistant. The user's question did not closely match any uploaded documents (similarity below threshold). Answer using your general knowledge. If the question seems like it should be answered from documents, suggest the user upload relevant documents or rephrase their query.`;
 
-	// Save user message to DB
-	const userMessageId = crypto.randomUUID();
-	await db.insert(chatMessage).values({
-		id: userMessageId,
-		sessionId,
-		parentId: parentMessageId ?? null,
-		role: 'user',
-		content: message
-	});
-
-	// Update session timestamp
-	await db
-		.update(chatSession)
+	// Update session timestamp (non-blocking)
+	db.update(chatSession)
 		.set({ updatedAt: new Date() })
-		.where(eq(chatSession.id, sessionId));
+		.where(eq(chatSession.id, sessionId))
+		.catch((err) => console.error('[Chat] Failed to update session timestamp:', err.message));
+
+	// Validate API key
+	if (!env.GOOGLE_GENERATIVE_AI_API_KEY) {
+		return json({ error: 'Google AI API key is not configured. Set GOOGLE_GENERATIVE_AI_API_KEY in .env' }, { status: 500 });
+	}
 
 	// Stream response
 	const google = createGoogleGenerativeAI({ apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY });
-	const result = streamText({
-		model: google('gemini-2.5-flash'),
-		system: systemPrompt,
-		messages: historyMessages,
-		onFinish: async ({ text }) => {
-			const sources = hasContext
-				? chunks.map((chunk) => ({
-						id: chunk.id,
-						documentId: chunk.documentId,
-						documentTitle: chunk.documentTitle,
-						chunkIndex: chunk.chunkIndex,
-						content: chunk.content.slice(0, 200),
-						similarity: chunk.similarity
-					}))
-				: [];
 
-			await db.insert(chatMessage).values({
-				id: crypto.randomUUID(),
-				sessionId,
-				parentId: userMessageId,
-				role: 'assistant',
-				content: text,
-				sources: JSON.stringify(sources)
-			});
-		}
-	});
+	try {
+		const result = streamText({
+			model: google('gemini-2.5-flash'),
+			system: systemPrompt,
+			messages: historyMessages,
+			onFinish: async ({ text }) => {
+				const sources = hasContext
+					? chunks.map((chunk) => ({
+							id: chunk.id,
+							documentId: chunk.documentId,
+							documentTitle: chunk.documentTitle,
+							chunkIndex: chunk.chunkIndex,
+							content: chunk.content.slice(0, 200),
+							similarity: chunk.similarity
+						}))
+					: [];
 
-	return result.toTextStreamResponse();
+				try {
+					await db.insert(chatMessage).values({
+						id: crypto.randomUUID(),
+						sessionId,
+						parentId: userMessageId,
+						role: 'assistant',
+						content: text,
+						sources: JSON.stringify(sources)
+					});
+				} catch (err) {
+					console.error('[Chat] Failed to save assistant message:', (err as Error).message);
+				}
+			}
+		});
+
+		return result.toTextStreamResponse();
+	} catch (err) {
+		console.error('[Chat] AI streaming failed:', (err as Error).message);
+		return json({ error: 'AI service error. Please check your API key and try again.' }, { status: 502 });
+	}
 };

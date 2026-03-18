@@ -22,12 +22,14 @@ export async function findSimilarChunks(
 	} = {}
 ): Promise<RetrievedChunk[]> {
 	const { limit = 5, threshold = SIMILARITY_THRESHOLD, documentIds } = options;
-	const vectorStr = `[${queryEmbedding.join(',')}]`;
+	const vectorLiteral = sql.raw(`'[${queryEmbedding.join(',')}]'::vector`);
 
-	// Build document filter
-	const docFilter = documentIds && documentIds.length > 0
-		? sql`AND d.id = ANY(${documentIds})`
-		: sql``;
+	// Build document filter using IN clause
+	let docFilter = sql``;
+	if (documentIds && documentIds.length > 0) {
+		const escaped = documentIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(',');
+		docFilter = sql.raw(`AND d.id IN (${escaped})`);
+	}
 
 	const results = await db.execute(sql`
 		SELECT
@@ -36,14 +38,14 @@ export async function findSimilarChunks(
 			dc.document_id as "documentId",
 			d.title as "documentTitle",
 			dc.chunk_index as "chunkIndex",
-			1 - (dc.embedding <=> ${vectorStr}::vector) as similarity
+			1 - (dc.embedding <=> ${vectorLiteral}) as similarity
 		FROM document_chunk dc
 		JOIN document d ON dc.document_id = d.id
 		WHERE d.user_id = ${userId}
 			AND d.status = 'ready'
-			AND 1 - (dc.embedding <=> ${vectorStr}::vector) >= ${threshold}
+			AND 1 - (dc.embedding <=> ${vectorLiteral}) >= ${threshold}
 			${docFilter}
-		ORDER BY dc.embedding <=> ${vectorStr}::vector
+		ORDER BY dc.embedding <=> ${vectorLiteral}
 		LIMIT ${limit}
 	`);
 

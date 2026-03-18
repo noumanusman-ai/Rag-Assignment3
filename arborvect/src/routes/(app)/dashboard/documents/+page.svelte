@@ -7,8 +7,13 @@
 	let loading = $state(true);
 
 	async function loadDocuments() {
-		const res = await fetch('/api/documents');
-		if (res.ok) documents = await res.json();
+		try {
+			const res = await fetch('/api/documents');
+			if (!res.ok) throw new Error(`Failed to load documents (${res.status})`);
+			documents = await res.json();
+		} catch (err) {
+			error = (err as Error).message;
+		}
 		loading = false;
 	}
 
@@ -17,13 +22,17 @@
 		uploading = true;
 		error = '';
 
-		const formData = new FormData();
-		formData.append('file', files[0]);
+		try {
+			const formData = new FormData();
+			formData.append('file', files[0]);
 
-		const res = await fetch('/api/documents', { method: 'POST', body: formData });
-		if (!res.ok) {
-			const data = await res.json().catch(() => ({ error: 'Upload failed' }));
-			error = data.error ?? 'Upload failed';
+			const res = await fetch('/api/documents', { method: 'POST', body: formData });
+			if (!res.ok) {
+				const data = await res.json().catch(() => ({ error: 'Upload failed' }));
+				throw new Error(data.error ?? `Upload failed (${res.status})`);
+			}
+		} catch (err) {
+			error = (err as Error).message;
 		}
 
 		uploading = false;
@@ -32,8 +41,14 @@
 	}
 
 	async function deleteDocument(id: string) {
-		await fetch(`/api/documents/${id}`, { method: 'DELETE' });
-		await loadDocuments();
+		error = '';
+		try {
+			const res = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
+			if (!res.ok) throw new Error(`Failed to delete document (${res.status})`);
+			await loadDocuments();
+		} catch (err) {
+			error = (err as Error).message;
+		}
 	}
 
 	$effect(() => { loadDocuments(); });

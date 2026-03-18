@@ -3,28 +3,44 @@
 
 	let sessions = $state<any[]>([]);
 	let loading = $state(true);
+	let error = $state('');
 
 	async function loadSessions() {
-		const res = await fetch('/api/chat/sessions');
-		if (res.ok) sessions = await res.json();
+		try {
+			const res = await fetch('/api/chat/sessions');
+			if (!res.ok) throw new Error(`Failed to load sessions (${res.status})`);
+			sessions = await res.json();
+		} catch (err) {
+			error = (err as Error).message;
+		}
 		loading = false;
 	}
 
 	async function createSession() {
-		const res = await fetch('/api/chat/sessions', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ title: 'New Chat' })
-		});
-		if (res.ok) {
+		error = '';
+		try {
+			const res = await fetch('/api/chat/sessions', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ title: 'New Chat' })
+			});
+			if (!res.ok) throw new Error(`Failed to create session (${res.status})`);
 			const session = await res.json();
 			goto(`/dashboard/chat/${session.id}`);
+		} catch (err) {
+			error = (err as Error).message;
 		}
 	}
 
 	async function deleteSession(id: string) {
-		await fetch(`/api/chat/sessions/${id}`, { method: 'DELETE' });
-		await loadSessions();
+		error = '';
+		try {
+			const res = await fetch(`/api/chat/sessions/${id}`, { method: 'DELETE' });
+			if (!res.ok) throw new Error(`Failed to delete session (${res.status})`);
+			await loadSessions();
+		} catch (err) {
+			error = (err as Error).message;
+		}
 	}
 
 	$effect(() => { loadSessions(); });
@@ -55,6 +71,12 @@
 			New_Chat
 		</button>
 	</div>
+
+	{#if error}
+		<div class="bg-red-500/10 border-2 border-red-500/30 p-3 text-red-400 text-xs font-mono uppercase">
+			<span class="text-red-500 font-bold">ERR&gt;</span> {error}
+		</div>
+	{/if}
 
 	{#if loading}
 		<div class="retro-panel p-8 text-center">
