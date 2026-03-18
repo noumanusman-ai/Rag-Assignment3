@@ -12,24 +12,27 @@
 	let copiedId = $state('');
 	let inputText = $state('');
 
-	const chat = new Chat({
-		transport: new (class {
-			api = '/api/chat';
-			async sendMessages({ messages, abortSignal }: any) {
-				const lastUserMsg = [...messages].reverse().find((m: any) => m.role === 'user');
-				const text = lastUserMsg?.parts?.filter((p: any) => p.type === 'text').map((p: any) => p.text).join('') ?? '';
+	class ChatTransport {
+		api = '/api/chat';
+		async sendMessages({ messages, abortSignal }: any) {
+			const lastUserMsg = [...messages].reverse().find((m: any) => m.role === 'user');
+			const text = lastUserMsg?.parts?.filter((p: any) => p.type === 'text').map((p: any) => p.text).join('') ?? '';
 
-				const res = await fetch(this.api, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ sessionId, message: text }),
-					signal: abortSignal
-				});
-				if (!res.ok) throw new Error(`Chat API error: ${res.status}`);
-				return res.body!;
-			}
-		})()
-	});
+			const res = await fetch(this.api, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ sessionId, message: text }),
+				signal: abortSignal
+			});
+			if (!res.ok) throw new Error(`Chat API error: ${res.status}`);
+			return res.body!;
+		}
+		async reconnectToStream() {
+			return undefined;
+		}
+	}
+
+	const chat = new Chat({ transport: new ChatTransport() as any });
 
 	async function loadMessages() {
 		const res = await fetch(`/api/chat/sessions/${sessionId}/messages`);

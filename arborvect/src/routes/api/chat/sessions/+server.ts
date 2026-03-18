@@ -25,7 +25,7 @@ export const POST: RequestHandler = async (event) => {
 	const title = body.title || 'New Chat';
 
 	const id = crypto.randomUUID();
-	const now = new Date().toISOString();
+	const now = new Date();
 
 	const [created] = await db
 		.insert(chatSession)

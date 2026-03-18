@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
 
 	let files: FileList | null = $state(null);
 	let uploading = $state(false);

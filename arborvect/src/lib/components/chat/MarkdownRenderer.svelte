@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Marked } from 'marked';
 
 	let { content }: { content: string } = $props();

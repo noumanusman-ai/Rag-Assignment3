@@ -30,8 +30,8 @@ export const user = pgTable('user', {
 	emailVerified: boolean('email_verified').default(false).notNull(),
 	image: text(),
 	bio: text(),
-	createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp('updated_at', { mode: 'string' }).defaultNow().notNull(),
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow().notNull(),
 	role: text().default('user').notNull()
 }, (table) => [
 	unique('user_email_unique').on(table.email)
@@ -45,12 +45,12 @@ export const account = pgTable('account', {
 	accessToken: text('access_token'),
 	refreshToken: text('refresh_token'),
 	idToken: text('id_token'),
-	accessTokenExpiresAt: timestamp('access_token_expires_at', { mode: 'string' }),
-	refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { mode: 'string' }),
+	accessTokenExpiresAt: timestamp('access_token_expires_at', { mode: 'date' }),
+	refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { mode: 'date' }),
 	scope: text(),
 	password: text(),
-	createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp('updated_at', { mode: 'string' }).defaultNow().notNull()
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow().notNull()
 }, (table) => [
 	foreignKey({
 		columns: [table.userId],
@@ -61,10 +61,10 @@ export const account = pgTable('account', {
 
 export const session = pgTable('session', {
 	id: text().primaryKey().notNull(),
-	expiresAt: timestamp('expires_at', { mode: 'string' }).notNull(),
+	expiresAt: timestamp('expires_at', { mode: 'date' }).notNull(),
 	token: text().notNull(),
-	createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp('updated_at', { mode: 'string' }).defaultNow().notNull(),
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow().notNull(),
 	ipAddress: text('ip_address'),
 	userAgent: text('user_agent'),
 	userId: text('user_id').notNull()
@@ -81,9 +81,9 @@ export const verification = pgTable('verification', {
 	id: text().primaryKey().notNull(),
 	identifier: text().notNull(),
 	value: text().notNull(),
-	expiresAt: timestamp('expires_at', { mode: 'string' }).notNull(),
-	createdAt: timestamp('created_at', { mode: 'string' }).defaultNow(),
-	updatedAt: timestamp('updated_at', { mode: 'string' }).defaultNow()
+	expiresAt: timestamp('expires_at', { mode: 'date' }).notNull(),
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow()
 });
 
 // ── App tables ─────────────────────────────────────────────────────
@@ -96,7 +96,7 @@ export const document = pgTable('document', {
 	size: integer().notNull(),
 	chunkCount: integer('chunk_count').default(0).notNull(),
 	status: text().default('pending').notNull(),
-	createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull()
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull()
 }, (table) => [
 	foreignKey({
 		columns: [table.userId],
@@ -114,7 +114,7 @@ export const documentChunk = pgTable('document_chunk', {
 	startOffset: integer('start_offset').notNull(),
 	endOffset: integer('end_offset').notNull(),
 	sentenceCount: integer('sentence_count').notNull(),
-	createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull()
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull()
 }, (table) => [
 	foreignKey({
 		columns: [table.documentId],
@@ -127,8 +127,8 @@ export const chatSession = pgTable('chat_session', {
 	id: text().primaryKey().notNull(),
 	userId: text('user_id').notNull(),
 	title: text().default('New Chat').notNull(),
-	createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp('updated_at', { mode: 'string' }).defaultNow().notNull()
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow().notNull()
 }, (table) => [
 	foreignKey({
 		columns: [table.userId],
@@ -144,7 +144,7 @@ export const chatMessage = pgTable('chat_message', {
 	role: text().notNull(),
 	content: text().notNull(),
 	sources: text(),
-	createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull()
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull()
 }, (table) => [
 	foreignKey({
 		columns: [table.sessionId],

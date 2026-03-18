@@ -4,8 +4,7 @@ import { db } from '$lib/server/db';
 import { document, documentChunk } from '$lib/server/schema';
 import { semanticChunk } from '$lib/server/embed';
 import { eq, desc } from 'drizzle-orm';
-// @ts-ignore - pdf-parse types
-import pdfParse from 'pdf-parse/lib/pdf-parse.js';
+import pdfParse from 'pdf-parse';
 import crypto from 'node:crypto';
 
 const ALLOWED_TYPES = new Set([

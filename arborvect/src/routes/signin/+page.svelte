@@ -23,7 +23,10 @@
 			return;
 		}
 
-		goto('/dashboard');
+		// Fetch session to get role for redirect
+		const session = await authClient.getSession();
+		const role = (session?.data?.user as any)?.role ?? 'user';
+		goto(role === 'admin' ? '/admin' : '/dashboard');
 	}
 </script>
 

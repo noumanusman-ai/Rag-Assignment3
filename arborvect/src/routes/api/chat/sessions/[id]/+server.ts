@@ -46,7 +46,7 @@ export const PATCH: RequestHandler = async (event) => {
 
 	const [updated] = await db
 		.update(chatSession)
-		.set({ title, updatedAt: new Date().toISOString() })
+		.set({ title, updatedAt: new Date() })
 		.where(eq(chatSession.id, sessionId))
 		.returning();
 

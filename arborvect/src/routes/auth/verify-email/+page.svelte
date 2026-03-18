@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { authClient } from '$lib/auth-client';
 
 	let status = $state<'verifying' | 'success' | 'error'>('verifying');
 	let errorMessage = $state('');

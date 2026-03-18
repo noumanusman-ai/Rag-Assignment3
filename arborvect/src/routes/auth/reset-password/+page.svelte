@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { authClient } from '$lib/auth-client';
 
 	let password = $state('');
 	let confirmPassword = $state('');

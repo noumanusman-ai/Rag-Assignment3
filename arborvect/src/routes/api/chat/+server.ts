@@ -65,7 +65,7 @@ ${context}`;
 	// Update session timestamp
 	await db
 		.update(chatSession)
-		.set({ updatedAt: new Date().toISOString() })
+		.set({ updatedAt: new Date() })
 		.where(eq(chatSession.id, sessionId));
 
 	// Stream response using Vercel AI SDK
