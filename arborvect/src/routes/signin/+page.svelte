@@ -71,7 +71,7 @@
 			<!-- Social Sign In -->
 			<div class="space-y-3">
 				<button
-					onclick={() => authClient.signIn.social({ provider: 'google', callbackURL: '/' })}
+					onclick={() => authClient.signIn.social({ provider: 'google', callbackURL: '/dashboard' })}
 					class="w-full flex items-center justify-center gap-3 h-12 bg-black border-2 border-border-subtle hover:border-primary/50 transition-all font-bold text-sm font-mono uppercase tracking-wider text-slate-300 hover:text-white"
 				>
 					<svg class="w-5 h-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -83,7 +83,7 @@
 					<span>Google_Auth</span>
 				</button>
 				<button
-					onclick={() => authClient.signIn.social({ provider: 'github', callbackURL: '/' })}
+					onclick={() => authClient.signIn.social({ provider: 'github', callbackURL: '/dashboard' })}
 					class="w-full flex items-center justify-center gap-3 h-12 bg-black border-2 border-border-subtle hover:border-primary/50 transition-all font-bold text-sm font-mono uppercase tracking-wider text-slate-300 hover:text-white"
 				>
 					<svg class="w-5 h-5 fill-white" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">

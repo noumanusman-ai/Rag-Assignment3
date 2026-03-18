@@ -84,7 +84,7 @@
 						</div>
 					</div>
 					<a
-						href="/"
+						href="/dashboard"
 						class="block w-full bg-primary text-white text-center font-bold h-12 leading-[3rem] border-b-4 border-r-4 border-indigo-900 active:translate-y-1 active:border-0 uppercase text-xs tracking-widest transition-all hover:bg-indigo-500"
 					>
 						&gt; Enter_System
