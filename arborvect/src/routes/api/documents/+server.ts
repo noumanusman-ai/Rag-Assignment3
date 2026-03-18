@@ -104,17 +104,18 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 };
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
 	const user = locals.user;
 	if (!user) {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
 
-	const docs = await db
-		.select()
-		.from(document)
-		.where(eq(document.userId, user.id))
-		.orderBy(desc(document.createdAt));
+	// Admin can view all documents
+	const showAll = url.searchParams.get('all') === 'true' && user.role === 'admin';
+
+	const docs = showAll
+		? await db.select().from(document).orderBy(desc(document.createdAt))
+		: await db.select().from(document).where(eq(document.userId, user.id)).orderBy(desc(document.createdAt));
 
 	return json(docs);
 };
