@@ -23,6 +23,7 @@ export const POST: RequestHandler = async (event) => {
 
 	const body = await event.request.json();
 	const title = body.title || 'New Chat';
+	const documentIds = Array.isArray(body.documentIds) ? body.documentIds : [];
 
 	const id = crypto.randomUUID();
 	const now = new Date();
@@ -33,6 +34,7 @@ export const POST: RequestHandler = async (event) => {
 			id,
 			userId: user.id,
 			title,
+			documentIds: JSON.stringify(documentIds),
 			createdAt: now,
 			updatedAt: now
 		})

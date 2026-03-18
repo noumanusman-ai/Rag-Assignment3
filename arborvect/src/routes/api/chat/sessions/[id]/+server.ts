@@ -32,9 +32,7 @@ export const PATCH: RequestHandler = async (event) => {
 	if (!user) throw error(401, 'Unauthorized');
 
 	const sessionId = event.params.id;
-	const { title } = await event.request.json();
-
-	if (!title) throw error(400, 'title is required');
+	const body = await event.request.json();
 
 	const [session] = await db
 		.select()
@@ -44,9 +42,13 @@ export const PATCH: RequestHandler = async (event) => {
 
 	if (!session) throw error(404, 'Session not found');
 
+	const updates: Record<string, any> = { updatedAt: new Date() };
+	if (body.title) updates.title = body.title;
+	if (Array.isArray(body.documentIds)) updates.documentIds = JSON.stringify(body.documentIds);
+
 	const [updated] = await db
 		.update(chatSession)
-		.set({ title, updatedAt: new Date() })
+		.set(updates)
 		.where(eq(chatSession.id, sessionId))
 		.returning();
 

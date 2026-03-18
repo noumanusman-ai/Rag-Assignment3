@@ -26,7 +26,8 @@
       "Bash(grep -oE \"\"[a-zA-Z]*[Pp]assword[a-zA-Z]*\"\" /Users/noumanusman/Documents/Vanar/arborvect/node_modules/better-auth/dist/client/index.mjs)",
       "Bash(grep -oE [a-zA-Z]*[Pp]assword[a-zA-Z]* /Users/noumanusman/Documents/Vanar/arborvect/node_modules/better-auth/dist/client/index.mjs)",
       "Bash(grep -oE [a-zA-Z]*[Pp]assword[a-zA-Z]* /Users/noumanusman/Documents/Vanar/arborvect/node_modules/better-auth/dist/client/vanilla.mjs)",
-      "Bash(grep -oE \"\"/[a-z-]+\"\" /Users/noumanusman/Documents/Vanar/arborvect/node_modules/better-auth/dist/api/routes/password.mjs)"
+      "Bash(grep -oE \"\"/[a-z-]+\"\" /Users/noumanusman/Documents/Vanar/arborvect/node_modules/better-auth/dist/api/routes/password.mjs)",
+      "Bash(npm ls:*)"
     ]
   }
 }

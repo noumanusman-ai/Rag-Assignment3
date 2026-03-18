@@ -127,6 +127,7 @@ export const chatSession = pgTable('chat_session', {
 	id: text().primaryKey().notNull(),
 	userId: text('user_id').notNull(),
 	title: text().default('New Chat').notNull(),
+	documentIds: text('document_ids').default('[]').notNull(),
 	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull(),
 	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow().notNull()
 }, (table) => [

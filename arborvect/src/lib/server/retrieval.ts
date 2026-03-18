@@ -1,6 +1,8 @@
 import { db } from './db';
 import { sql } from 'drizzle-orm';
 
+export const SIMILARITY_THRESHOLD = 0.3;
+
 export interface RetrievedChunk {
 	id: string;
 	content: string;
@@ -13,9 +15,19 @@ export interface RetrievedChunk {
 export async function findSimilarChunks(
 	queryEmbedding: number[],
 	userId: string,
-	limit = 5
+	options: {
+		limit?: number;
+		threshold?: number;
+		documentIds?: string[];
+	} = {}
 ): Promise<RetrievedChunk[]> {
+	const { limit = 5, threshold = SIMILARITY_THRESHOLD, documentIds } = options;
 	const vectorStr = `[${queryEmbedding.join(',')}]`;
+
+	// Build document filter
+	const docFilter = documentIds && documentIds.length > 0
+		? sql`AND d.id = ANY(${documentIds})`
+		: sql``;
 
 	const results = await db.execute(sql`
 		SELECT
@@ -27,7 +39,10 @@ export async function findSimilarChunks(
 			1 - (dc.embedding <=> ${vectorStr}::vector) as similarity
 		FROM document_chunk dc
 		JOIN document d ON dc.document_id = d.id
-		WHERE d.user_id = ${userId} AND d.status = 'ready'
+		WHERE d.user_id = ${userId}
+			AND d.status = 'ready'
+			AND 1 - (dc.embedding <=> ${vectorStr}::vector) >= ${threshold}
+			${docFilter}
 		ORDER BY dc.embedding <=> ${vectorStr}::vector
 		LIMIT ${limit}
 	`);

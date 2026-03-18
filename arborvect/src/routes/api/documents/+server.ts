@@ -4,7 +4,7 @@ import { db } from '$lib/server/db';
 import { document, documentChunk } from '$lib/server/schema';
 import { semanticChunk } from '$lib/server/embed';
 import { eq, desc } from 'drizzle-orm';
-import pdfParse from 'pdf-parse';
+import { PDFParse } from 'pdf-parse';
 import crypto from 'node:crypto';
 
 const ALLOWED_TYPES = new Set([
@@ -48,8 +48,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		const buffer = Buffer.from(await file.arrayBuffer());
 
 		if (ext === 'pdf') {
-			const parsed = await pdfParse(buffer);
-			text = parsed.text;
+			const parser = new PDFParse({ data: buffer });
+			await parser.load();
+			const result = await parser.getText();
+			text = result.pages.map((p: any) => p.text).join('\n');
 		} else {
 			text = buffer.toString('utf-8');
 		}

@@ -128,3 +128,5 @@ export const chatSession = pgTable("chat_session", {
 			name: "chat_session_user_id_user_id_fk"
 		}).onDelete("cascade"),
 ]);
+
+
